@@ -1,0 +1,1126 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>The Collector's Foyer</title>
+<meta name="claude:search" content="A moody, photographic point-and-click escape room for a Credit Analytics Secret Santa warm-up. Pick an anonymous codename, approach a dark mansion at night, step inside once it unlocks, and search a dim entry hall with a Kitchen, Study and Bedroom. Each room opens straight into its mystery — a short scenario and question over a real photographic scene — and the answer is hidden as a small engraved tag or note among the objects, not a big obvious button. Collect three keywords, match them to a real painted portrait wall, and dial a brass keypad on the sealed front door to escape into a short intake form (two truths, two wishlist items, three emojis, plus the player's real name for the organizer only) that becomes a shareable detective dossier for a Secret Santa exchange. Dark, cinematic palette: real warm-lit photography throughout, with words carved or written directly into each scene as the answer choices, no flat cartoon colors.">
+<style>
+/* Layout: illustrated/photographic point-and-click mansion. Codename pick, exterior approach, dim entry hall hub, room scenes (photo or art background + small engraved answer tags), a real portrait-wall photo, brass keypad, then dossier reveal. Committed dark palette (no light mode). */
+:root{
+  --bg:#0b0d10;
+  --surface:#181a1f;
+  --surface-2:#20232a;
+  --gold:#c9a24b;
+  --gold-soft:#e8c77a;
+  --cranberry:#d14b4b;
+  --pine:#2f8f6f;
+  --teal:#2dd4bf;
+  --amber:#ffb347;
+  --text:#f1ead9;
+  --text-dim:#9aa0ab;
+  --success:#53d18a;
+  --font-display:'Fraunces',Georgia,serif;
+  --font-body:'Inter',system-ui,sans-serif;
+  --font-mono:'Space Grotesk',monospace;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font-body);
+  overflow-x:hidden;
+}
+h1,h2,h3{font-family:var(--font-display); text-wrap:balance; margin:0}
+p{margin:0}
+button{font-family:inherit}
+
+#snow{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:5; opacity:.5}
+
+.screen{display:none}
+.screen.active{display:block}
+.scene-full.active{display:flex; flex-direction:column}
+
+/* ---------- Full-bleed scene shell ---------- */
+.scene-full{min-height:100svh; min-height:100vh; position:relative}
+.scene-bg{position:absolute; inset:0; z-index:0}
+.scene-content{position:relative; z-index:2; flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:14px;
+  padding:24px max(20px, env(safe-area-inset-right,0px)) max(24px, env(safe-area-inset-bottom,0px)) max(20px, env(safe-area-inset-left,0px));}
+.scene-eyebrow{font-family:var(--font-mono); letter-spacing:.14em; text-transform:uppercase; font-size:.72rem; color:var(--gold-soft); opacity:.95}
+.scene-full h1{font-size:clamp(1.5rem,6vw,2.3rem); color:var(--gold-soft)}
+.scene-sub{color:var(--text-dim); font-size:.95rem; line-height:1.55; max-width:42ch}
+.warning-line{
+  background:rgba(209,75,75,.16); border:1px solid rgba(209,75,75,.55); color:#ffd9d4; border-radius:10px;
+  padding:10px 14px; font-size:.85rem; max-width:44ch; line-height:1.5;
+}
+.note-line{color:var(--text-dim); font-size:.8rem; max-width:44ch; line-height:1.5}
+
+/* ---------- Buttons ---------- */
+.btn{
+  appearance:none; border:none; cursor:pointer; border-radius:999px; font-weight:600; font-size:.95rem;
+  padding:14px 28px; transition:transform .15s ease, box-shadow .15s ease;
+}
+.btn:focus-visible{outline:2px solid var(--gold-soft); outline-offset:3px}
+.btn-primary{background:linear-gradient(180deg,var(--gold-soft),var(--gold)); color:#241804; box-shadow:0 8px 22px -8px rgba(201,162,75,.55)}
+.btn-primary:hover{transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.5; cursor:not-allowed; transform:none; box-shadow:none}
+.btn-ghost{background:rgba(255,255,255,.08); color:var(--text); border:1px solid rgba(255,255,255,.22)}
+.btn-ghost:hover{background:rgba(255,255,255,.15)}
+
+/* ---------- Codename picker ---------- */
+.codename-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; width:100%; max-width:380px; margin-top:4px}
+.codename-tile{
+  background:var(--surface); border:1px solid rgba(201,162,75,.35); border-radius:12px; padding:16px 10px;
+  color:var(--text); cursor:pointer; font-size:.95rem; font-weight:600; display:flex; flex-direction:column; align-items:center; gap:6px;
+  transition:transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.codename-tile .ic{font-size:1.5rem}
+.codename-tile:hover{transform:translateY(-2px); border-color:var(--gold)}
+.codename-tile.selected{background:var(--pine); border-color:var(--pine); color:#07241a}
+
+/* ---------- Exterior house ---------- */
+.house-stage{width:min(320px,80vw); transition:transform .9s cubic-bezier(.45,0,.3,1), opacity .9s ease; filter:drop-shadow(0 20px 34px rgba(0,0,0,.65))}
+.house-scene.entering .house-stage{transform:scale(2.8) translateY(-6%); opacity:0}
+.door-flash{position:fixed; inset:0; background:#fff3d6; opacity:0; pointer-events:none; z-index:90; transition:opacity .3s ease}
+.door-flash.show{opacity:1}
+
+/* ---------- Mini HUD + nav ---------- */
+.mini-hud{
+  position:fixed; top:max(14px, env(safe-area-inset-top,0px)); right:max(14px, env(safe-area-inset-right,0px));
+  z-index:20; display:flex; align-items:center; gap:10px; background:rgba(11,13,16,.8); border:1px solid rgba(201,162,75,.35);
+  border-radius:999px; padding:7px 14px; font-family:var(--font-mono); font-size:.8rem; color:var(--text-dim); backdrop-filter:blur(4px);
+}
+.mini-hud b{color:var(--gold-soft); font-variant-numeric:tabular-nums}
+.candles{display:flex; gap:4px}
+.candle{width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,.16)}
+.candle.lit{background:var(--teal); box-shadow:0 0 6px 1px var(--teal)}
+.nav-back{
+  position:fixed; top:max(14px, env(safe-area-inset-top,0px)); left:max(14px, env(safe-area-inset-left,0px));
+  z-index:20; background:rgba(11,13,16,.8); border:1px solid rgba(255,255,255,.28); color:var(--text);
+  border-radius:999px; padding:9px 16px; font-size:.82rem; cursor:pointer; backdrop-filter:blur(4px);
+}
+.nav-back:hover{border-color:var(--gold)}
+
+/* ---------- Stage frame (shared by hub + rooms) ---------- */
+.stage-wrap{width:100%; max-width:640px; margin:0 auto; padding-top:max(60px, env(safe-area-inset-top,0px))}
+.stage-frame{position:relative; width:100%; aspect-ratio:4/3; border-radius:14px; overflow:hidden; box-shadow:0 24px 54px -20px rgba(0,0,0,.75); border:1px solid rgba(201,162,75,.3)}
+.stage-frame svg{position:absolute; inset:0; width:100%; height:100%; display:block}
+.stage-frame img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block}
+.stage-frame .scene-shade{position:absolute; inset:0; background:linear-gradient(180deg, rgba(5,5,8,.08), rgba(5,5,8,.42)); pointer-events:none}
+
+.hotspot{position:absolute; background:transparent; border:none; cursor:pointer; padding:0}
+.hotspot .glow{
+  position:absolute; left:50%; top:50%; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,210,140,.95), rgba(255,210,140,0) 70%);
+  box-shadow:0 0 10px 2px rgba(255,190,110,.55);
+}
+@media (prefers-reduced-motion: no-preference){ .hotspot .glow{animation:pulse 1.8s ease-in-out infinite} }
+@keyframes pulse{0%,100%{transform:scale(1); opacity:.9}50%{transform:scale(1.5); opacity:.4}}
+.hotspot.solved-mark .glow{background:radial-gradient(circle, rgba(83,209,138,.9), rgba(83,209,138,0) 70%); box-shadow:0 0 10px 2px rgba(83,209,138,.6); animation:none}
+
+/* engraved brass plaque (for scenes with no on-image text) */
+.plaque-hotspot{
+  position:absolute; transform:translate(-50%,-50%) rotate(var(--rot,0deg)); display:inline-flex; align-items:center; gap:0;
+  background:linear-gradient(160deg,#5a4524,#241b0d); border:1px solid rgba(0,0,0,.65); border-radius:3px;
+  padding:5px 10px 5px 16px; box-shadow:0 2px 7px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08); opacity:.82;
+}
+.plaque-hotspot:hover, .plaque-hotspot:focus-visible{opacity:1; transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(1.05)}
+.plaque-pin{position:absolute; left:4px; top:50%; transform:translateY(-50%); width:5px; height:5px; border-radius:50%; background:var(--gold); box-shadow:0 0 2px rgba(0,0,0,.6)}
+.plaque-text{font-family:var(--font-mono); font-size:.62rem; letter-spacing:.06em; color:#e8d9ad; text-transform:uppercase; text-shadow:0 1px 0 rgba(0,0,0,.6); white-space:nowrap}
+
+/* dim marker (for scenes where the text is already in the photo) */
+.dot-hotspot{
+  position:absolute; transform:translate(-50%,-50%); width:28px; height:28px; border-radius:50%;
+  background:rgba(201,162,75,.14); border:1.5px solid rgba(201,162,75,.5);
+}
+@media (prefers-reduced-motion: no-preference){ .dot-hotspot{animation:dimpulse 2.6s ease-in-out infinite} }
+@keyframes dimpulse{0%,100%{opacity:.5}50%{opacity:.95}}
+
+.tag-hotspot.wrong-flash{animation:shake .3s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.stage-caption{color:var(--text-dim); font-size:.82rem; margin-top:12px; max-width:48ch; line-height:1.5}
+
+/* ---------- Story box (visual novel panel) ---------- */
+.story-box{
+  position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; justify-content:center;
+  transform:translateY(110%); transition:transform .3s cubic-bezier(.3,.8,.4,1);
+  padding:0 max(14px, env(safe-area-inset-left,0px)) max(14px, env(safe-area-inset-bottom,0px)) max(14px, env(safe-area-inset-right,0px));
+}
+.story-box.open{transform:translateY(0)}
+.story-inner{
+  width:100%; max-width:560px; background:linear-gradient(165deg,#20232a,#121419); border:1px solid rgba(201,162,75,.4);
+  border-radius:16px 16px 12px 12px; padding:18px 18px 16px; box-shadow:0 -10px 40px -10px rgba(0,0,0,.7);
+}
+.story-text{font-size:1.02rem; line-height:1.55; min-height:2.8em}
+.story-hint{font-size:.88rem; line-height:1.5; color:var(--gold-soft); background:rgba(201,162,75,.12); border:1px solid rgba(201,162,75,.35); border-radius:8px; padding:9px 12px; margin-top:10px}
+.story-actions{display:flex; justify-content:flex-end; gap:10px; margin-top:12px}
+#story-back{margin-right:auto}
+.story-next{background:var(--gold); color:#241804; border:none; border-radius:999px; padding:10px 18px; font-weight:700; cursor:pointer; font-size:.88rem}
+.story-next:hover{transform:translateY(-1px)}
+
+/* ---------- Door / keypad scene ---------- */
+.dials{display:flex; justify-content:center; gap:16px; margin-top:6px}
+.dial{display:flex; flex-direction:column; align-items:center; gap:6px}
+.dial button{
+  width:42px; height:32px; border-radius:7px; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08);
+  color:var(--text); font-size:1rem; cursor:pointer;
+}
+.dial-value{
+  width:58px; height:58px; border-radius:10px; background:#0d0f13; border:2px solid var(--gold);
+  display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:1.9rem; font-variant-numeric:tabular-nums;
+  color:var(--gold-soft);
+}
+
+/* ---------- Portrait wall photo ---------- */
+.portrait-photo{width:100%; border-radius:14px; overflow:hidden; border:2px solid rgba(201,162,75,.4); box-shadow:0 24px 54px -20px rgba(0,0,0,.75)}
+.portrait-hint-list{width:100%; max-width:480px; display:flex; flex-direction:column; gap:8px; margin-top:6px; text-align:left}
+.portrait-hint-list .hint-row{background:rgba(201,162,75,.1); border:1px solid rgba(201,162,75,.3); border-radius:8px; padding:9px 12px; font-size:.85rem; color:var(--gold-soft); line-height:1.4}
+.portrait-hint-list .hint-row b{color:var(--text)}
+.portrait-photo img{width:100%; display:block}
+
+/* ---------- Confetti ---------- */
+#confetti{position:fixed; inset:0; pointer-events:none; z-index:60; overflow:hidden}
+.confetti-piece{position:absolute; top:-10px; width:8px; height:14px; opacity:.9; border-radius:2px}
+
+/* ---------- Intake / dossier (centered content) ---------- */
+#app{max-width:560px; margin:0 auto; position:relative; z-index:1;
+  padding:max(24px, env(safe-area-inset-top,0px)) max(20px, env(safe-area-inset-right,0px)) max(40px, env(safe-area-inset-bottom,0px)) max(20px, env(safe-area-inset-left,0px));}
+.form-card{background:var(--surface); border:1px solid rgba(201,162,75,.35); border-radius:16px; padding:22px 20px}
+.field{margin-bottom:16px}
+.field label{display:block; font-size:.82rem; color:var(--text-dim); margin-bottom:6px}
+.field input[type=text], .field select{
+  width:100%; padding:11px 12px; border-radius:9px; border:1px solid rgba(255,255,255,.22); background:rgba(0,0,0,.3);
+  color:var(--text); font-size:.95rem; font-family:inherit;
+}
+.field select{appearance:none; -webkit-appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23c9a24b'%3E%3Cpath d='M5.5 7.5l4.5 4.5 4.5-4.5h-9z'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 10px center; padding-right:34px;}
+.field select option{background:#181a1f; color:var(--text)}
+.field input:focus, .field select:focus{outline:2px solid var(--gold); outline-offset:1px}
+.real-name-field{background:rgba(201,162,75,.09); border:1px solid rgba(201,162,75,.35); border-radius:10px; padding:12px 14px 14px; margin-bottom:18px}
+.real-name-field label{color:var(--gold-soft)}
+.real-name-field .sub{display:block; color:var(--text-dim); font-size:.78rem; font-weight:400; margin-top:3px; line-height:1.4}
+.emoji-grid{display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin-top:6px}
+@media (max-width:420px){ .emoji-grid{grid-template-columns:repeat(5,1fr)} }
+.emoji-btn{background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.18); border-radius:8px; font-size:1.25rem; padding:8px 0; cursor:pointer}
+.emoji-btn.selected{background:var(--pine); border-color:var(--pine)}
+.emoji-selected-row{min-height:34px; font-size:1.4rem; margin-top:10px; letter-spacing:.3em}
+.dossier{background:linear-gradient(165deg,#12251c,#0b1912); border:2px solid var(--gold); border-radius:16px; padding:24px 20px; position:relative; overflow:hidden}
+.dossier::before{content:"TOP SECRET"; position:absolute; top:14px; right:-34px; background:var(--cranberry); color:#fff; font-family:var(--font-mono); font-size:.65rem; letter-spacing:.1em; padding:3px 40px; transform:rotate(35deg)}
+.dossier h2{color:var(--gold-soft); font-size:1.5rem; margin-bottom:2px}
+.dossier .score-line{font-family:var(--font-mono); color:var(--success); font-size:1.1rem; margin-bottom:16px}
+.dossier dl{display:grid; grid-template-columns:auto 1fr; gap:6px 12px; font-size:.9rem}
+.dossier dt{color:var(--text-dim)}
+.dossier dd{margin:0; color:var(--text)}
+.dossier .emoji-big{font-size:1.6rem; letter-spacing:.3em}
+.actions-row{display:flex; gap:10px; margin-top:18px; flex-wrap:wrap}
+
+.toast{
+  position:fixed; left:50%; bottom:max(20px, env(safe-area-inset-bottom,0px)); transform:translateX(-50%) translateY(10px);
+  background:#121419; border:1px solid var(--gold); color:var(--text); padding:10px 18px; border-radius:999px;
+  font-size:.85rem; opacity:0; transition:opacity .25s ease, transform .25s ease; pointer-events:none; z-index:80; max-width:90%; text-align:center;
+}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+</style>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+<div id="confetti" aria-hidden="true"></div>
+<div class="toast" id="toast"></div>
+
+<!-- ================= Codename select ================= -->
+<div id="app">
+<section id="screen-codename" class="screen active">
+  <div class="scene-content" style="padding-top:10vh">
+    <p class="scene-eyebrow">Case File · Credit Analytics Secret Santa</p>
+    <h1>Choose Your Codename</h1>
+    <p class="scene-sub">You're about to break into a locked house. No one should know it was you.</p>
+    <p class="warning-line">⚠️ Don't pick your real name, a nickname, or anything that gives away who you are — your Secret Santa will read this.</p>
+    <p class="note-line">You'll give your real name separately at the very end — it goes only to the organizer, for the final reveal.</p>
+    <div class="codename-grid" id="codename-grid"></div>
+    <button class="btn btn-primary" id="codename-next-btn" disabled style="margin-top:6px">Approach the House</button>
+  </div>
+</section>
+</div>
+
+<!-- ================= Exterior ================= -->
+<section id="screen-exterior" class="screen scene-full">
+  <div class="scene-bg" style="background:#05060a"></div>
+  <div class="scene-content">
+    <p class="scene-eyebrow">Credit Analytics Secret Santa</p>
+    <h1>Three Rooms. One Way Out.</h1>
+    <div class="house-scene" id="house-scene">
+      <svg class="house-stage" viewBox="0 0 300 240" aria-hidden="true"></svg>
+    </div>
+    <p class="scene-sub">The front door is open. Step inside — but it locks behind you. Only a 3-digit code hidden in this house will let you back out.</p>
+    <button class="btn btn-primary" id="enter-btn">Step Inside</button>
+  </div>
+</section>
+
+<!-- ================= Foyer (entry hall hub) ================= -->
+<section id="screen-foyer" class="screen scene-full">
+  <div class="scene-bg" style="background:#0b0d10"></div>
+  <div class="mini-hud">
+    <span>⏱ <b id="timer">00:00</b></span>
+    <span class="candles" id="candles" aria-label="Rooms solved"><span class="candle"></span><span class="candle"></span><span class="candle"></span></span>
+  </div>
+  <div class="scene-content" style="justify-content:flex-start; padding-top:max(70px, env(safe-area-inset-top,0px))">
+    <h1 style="font-size:clamp(1.3rem,5vw,1.8rem)">The Door Just Locked</h1>
+    <p class="scene-sub">Three keywords are hidden in this house. Match each to a face on the wall — their numbers are your way out.</p>
+    <div class="stage-wrap">
+      <div class="stage-frame" id="foyer-stage"></div>
+    </div>
+    <p class="stage-caption">Tap a room to look inside — or the door once you're ready to try your code.</p>
+  </div>
+</section>
+
+<!-- ================= Room scene (dynamic) ================= -->
+<section id="screen-room" class="screen scene-full">
+  <div class="scene-bg" style="background:#0b0d10"></div>
+  <button class="nav-back" id="room-back-btn">← Hall</button>
+  <div class="mini-hud"><span>⏱ <b id="timer-room">00:00</b></span></div>
+  <div class="scene-content" style="justify-content:flex-start; padding-top:max(70px, env(safe-area-inset-top,0px))">
+    <h1 id="room-title" style="font-size:clamp(1.3rem,5vw,1.8rem)">Room</h1>
+    <div class="stage-wrap">
+      <div class="stage-frame" id="room-stage"></div>
+    </div>
+    <p class="stage-caption">Look closely — the answer is hiding in plain sight.</p>
+  </div>
+</section>
+
+<!-- ================= Front door / keypad ================= -->
+<section id="screen-doorlock" class="screen scene-full">
+  <div class="scene-bg" style="background:#0b0d10"></div>
+  <button class="nav-back" id="door-back-btn">← Hall</button>
+  <div class="scene-content">
+    <p class="scene-eyebrow">The Front Door</p>
+    <h1>A Brass Keypad</h1>
+    <div class="stage-wrap" style="max-width:190px; padding-top:max(14px, env(safe-area-inset-top,0px))">
+      <div class="stage-frame" style="aspect-ratio:3/4" id="doorlock-stage"></div>
+    </div>
+    <p class="scene-sub">Dial what the portraits told you. The order is yours to figure out.</p>
+    <div class="dials">
+      <div class="dial"><button class="up" data-dial="0">▲</button><div class="dial-value" id="dv-0">0</div><button class="down" data-dial="0">▼</button></div>
+      <div class="dial"><button class="up" data-dial="1">▲</button><div class="dial-value" id="dv-1">0</div><button class="down" data-dial="1">▼</button></div>
+      <div class="dial"><button class="up" data-dial="2">▲</button><div class="dial-value" id="dv-2">0</div><button class="down" data-dial="2">▼</button></div>
+    </div>
+    <button class="btn btn-primary" id="unlock-btn" style="margin-top:4px">Try the Door</button>
+  </div>
+</section>
+
+<!-- ================= Portrait wall ================= -->
+<section id="screen-portraits" class="screen scene-full">
+  <div class="scene-bg" style="background:#0b0d10"></div>
+  <button class="nav-back" id="portrait-back-btn">← Hall</button>
+  <div class="scene-content">
+    <p class="scene-eyebrow">On the Wall</p>
+    <h1>The Founding Council</h1>
+    <p class="scene-sub">Somewhere among these nine faces is a number for each keyword you've found.</p>
+    <div class="stage-wrap" style="max-width:640px">
+      <div class="portrait-photo"><img src="images/portraits-wall.jpg" alt="Nine numbered portraits on the foyer wall"></div>
+    </div>
+    <button class="btn btn-ghost" id="portrait-hint-btn" style="margin-top:14px">💡 Need a hint?</button>
+    <div id="portrait-hint-list" class="portrait-hint-list" hidden></div>
+  </div>
+</section>
+
+<!-- ================= Story box (shared) ================= -->
+<div class="story-box" id="story-box" hidden>
+  <div class="story-inner">
+    <p class="story-text" id="story-text"></p>
+    <p class="story-hint" id="story-hint" hidden></p>
+    <div class="story-actions">
+      <button class="btn btn-ghost" id="story-back" hidden>◄ Back</button>
+      <button class="story-next" id="story-next" hidden>Next ►</button>
+      <button class="btn btn-ghost" id="story-hint-btn" hidden>💡 Hint</button>
+      <button class="btn btn-ghost" id="story-look" hidden>Search the Room</button>
+      <button class="btn btn-primary" id="story-return" hidden>Return to Hall →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= Intake ================= -->
+<div id="app">
+<section id="screen-intake" class="screen">
+  <div class="form-card">
+    <p class="scene-eyebrow">Door open · You're free</p>
+    <h2 style="color:var(--gold-soft); margin:6px 0 2px;">Codename Intake</h2>
+    <p style="color:var(--text-dim); font-size:.88rem; margin-bottom:18px;">File your cover story. Your Secret Santa only sees your codename and clues below — not your real name.</p>
+
+    <div class="field real-name-field">
+      <label for="real-name">🔒 Your real name
+        <span class="sub">Organizer only. Revealed to your Secret Santa only after they've made their final guess.</span>
+      </label>
+      <input type="text" id="real-name" maxlength="60" placeholder="e.g. Priya Sharma">
+    </div>
+
+    <div class="field"><label for="truth-1">Truth #1 (true, slightly surprising)</label><input type="text" id="truth-1" maxlength="80" placeholder="e.g. I once won a pie-eating contest"></div>
+    <div class="field"><label for="truth-2">Truth #2</label><input type="text" id="truth-2" maxlength="80" placeholder="e.g. I've never seen Die Hard"></div>
+    <div class="field"><label for="wish-1">Wishlist category #1</label>
+      <select id="wish-1">
+        <option value="" disabled selected>Choose a category</option>
+        <option>Desk and Workspace gifts</option>
+        <option>Bags and organisers</option>
+        <option>Tech accessories</option>
+        <option>Gourmet snacks and treats</option>
+        <option>Books, journals</option>
+        <option>Games and puzzles</option>
+        <option>Plants and greenery</option>
+        <option>Skincare / self-care</option>
+        <option>Apparel</option>
+        <option>Fitness</option>
+        <option>Jewellery</option>
+      </select>
+    </div>
+    <div class="field"><label for="wish-2">Wishlist category #2</label>
+      <select id="wish-2">
+        <option value="" disabled selected>Choose a category</option>
+        <option>Desk and Workspace gifts</option>
+        <option>Bags and organisers</option>
+        <option>Tech accessories</option>
+        <option>Gourmet snacks and treats</option>
+        <option>Books, journals</option>
+        <option>Games and puzzles</option>
+        <option>Plants and greenery</option>
+        <option>Skincare / self-care</option>
+        <option>Apparel</option>
+        <option>Fitness</option>
+        <option>Jewellery</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Pick exactly 3 emojis that describe you</label>
+      <div class="emoji-selected-row" id="emoji-selected">&nbsp;</div>
+      <div class="emoji-grid" id="emoji-grid"></div>
+    </div>
+    <button class="btn btn-primary" id="submit-btn" disabled>Seal the Dossier</button>
+  </div>
+</section>
+
+<section id="screen-summary" class="screen">
+  <div class="dossier" id="dossier-card">
+    <h2 id="dossier-name">Codename</h2>
+    <p class="score-line" id="dossier-score">Score: 0</p>
+    <dl>
+      <dt>Truth 1</dt><dd id="d-truth-1"></dd>
+      <dt>Truth 2</dt><dd id="d-truth-2"></dd>
+      <dt>Wishlist</dt><dd id="d-wish"></dd>
+      <dt>Emojis</dt><dd class="emoji-big" id="d-emoji"></dd>
+    </dl>
+  </div>
+  <p class="note-line" style="margin-top:14px">Your real name is included in the text below for your organizer only — it won't show on this screen.</p>
+  <div class="actions-row">
+    <button class="btn btn-primary" id="copy-btn">Copy for Santa HQ</button>
+    <button class="btn btn-ghost" id="restart-btn">Play again</button>
+  </div>
+</section>
+</div>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,700;1,500&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+
+<script>
+(function(){
+  "use strict";
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function $(id){ return document.getElementById(id); }
+
+  // ---------- snow ----------
+  (function(){
+    var canvas = $('snow');
+    var ctx = canvas.getContext('2d');
+    var flakes = [];
+    function size(){ canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    size();
+    window.addEventListener('resize', size);
+    var n = reduceMotion ? 0 : 46;
+    for (var i=0;i<n;i++){
+      flakes.push({x:Math.random()*canvas.width, y:Math.random()*canvas.height, r:1+Math.random()*2, s:.3+Math.random()*.7, d:Math.random()*2-1});
+    }
+    function draw(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle = 'rgba(241,234,217,0.7)';
+      for (var i=0;i<flakes.length;i++){
+        var f = flakes[i];
+        ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,Math.PI*2); ctx.fill();
+        f.y += f.s; f.x += f.d*0.3;
+        if (f.y > canvas.height){ f.y = -5; f.x = Math.random()*canvas.width; }
+      }
+      requestAnimationFrame(draw);
+    }
+    if (n>0) draw();
+  })();
+
+  // ---------- shared visual helpers (for art-based rooms / exterior / keypad) ----------
+  function sharedDefs(uid){
+    return '<defs>'+
+      '<filter id="grain-'+uid+'" x="-5%" y="-5%" width="110%" height="110%">'+
+        '<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" result="n"/>'+
+        '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.05 0"/>'+
+      '</filter>'+
+      '<radialGradient id="vig-'+uid+'" cx="50%" cy="42%" r="75%">'+
+        '<stop offset="0.45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".58"/>'+
+      '</radialGradient>'+
+      '<radialGradient id="amberGlow-'+uid+'" cx="50%" cy="50%" r="50%">'+
+        '<stop offset="0" stop-color="#ffb347" stop-opacity=".65"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/>'+
+      '</radialGradient>'+
+      '<radialGradient id="tealGlow-'+uid+'" cx="50%" cy="50%" r="50%">'+
+        '<stop offset="0" stop-color="#2dd4bf" stop-opacity=".55"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/>'+
+      '</radialGradient>'+
+      '<linearGradient id="brass-'+uid+'" x1="0" y1="0" x2="0" y2="1">'+
+        '<stop offset="0" stop-color="#e8c77a"/><stop offset="1" stop-color="#8a6a3a"/>'+
+      '</linearGradient>'+
+      '<pattern id="tape-'+uid+'" width="22" height="22" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">'+
+        '<rect width="22" height="22" fill="#f2c230"/><rect width="11" height="22" fill="#1a1a1a"/>'+
+      '</pattern>'+
+    '</defs>';
+  }
+  function overlays(uid){
+    return '<rect x="0" y="0" width="400" height="300" filter="url(#grain-'+uid+')" opacity=".55"/>'+
+           '<rect x="0" y="0" width="400" height="300" fill="url(#vig-'+uid+')"/>';
+  }
+  function groundShadow(cx,cy,rx,ry){
+    return '<ellipse cx="'+cx+'" cy="'+cy+'" rx="'+rx+'" ry="'+ry+'" fill="#000" opacity=".4"/>';
+  }
+  function dotGridOval(x,y,w,h,count){
+    var out = '', cols = 3, rows = 3, cw = w/cols, ch = h/rows, i=0;
+    for (var r=0;r<rows;r++){
+      for (var c=0;c<cols;c++){
+        if (i>=count) break;
+        var cx = x + cw*c + cw/2, cy = y + ch*r + ch/2;
+        out += '<ellipse cx="'+cx+'" cy="'+cy+'" rx="6" ry="7.5" fill="#3a3326" stroke="#8a6a3a" stroke-width="1"/>';
+        i++;
+      }
+    }
+    return out;
+  }
+
+  // ---------- data ----------
+  var CODENAMES = [
+    {label:'Frost', ic:'❄️'}, {label:'Holly', ic:'🌿'}, {label:'Tinsel', ic:'✨'}, {label:'Nutcracker', ic:'🪖'},
+    {label:'Clove', ic:'🕯️'}, {label:'Sugarplum', ic:'🍬'}, {label:'Comet', ic:'☄️'}, {label:'Mistletoe', ic:'🌟'}
+  ];
+
+  var KEY_ORDER = ['kitchen','study','bedroom'];
+
+  var ROOMS = {
+    kitchen: {
+      title:'The Kitchen', digit:4,
+      background:{type:'image', src:'images/kitchen-scene.jpg'},
+      evidence:{left:3, top:22, width:50, height:70},
+      flavor:[
+        {left:17, top:8, width:16, height:20, text:'A magnifying glass. Sharp eyes — but this isn’t that kind of mystery.'},
+        {left:89, top:30, width:10, height:14, text:'A pocket watch, stopped long ago. Not relevant tonight.'}
+      ],
+      tagsUseImageText:true,
+      tags:[
+        {word:'ICE', correct:true, x:52.5, y:28.5, w:9, h:6},
+        {word:'THE GLASS', correct:false, x:58, y:24, w:13, h:6},
+        {word:'THE BOTTLE', correct:false, x:62.5, y:11, w:14, h:6},
+        {word:'A SLOW POISON', correct:false, x:83, y:66, w:17, h:7}
+      ],
+      scenario:'Two glasses sit on the counter, poured from the exact same bottle. Neither was touched again after pouring. The man who sipped slowly died right here. The one who drank fast walked away fine.',
+      question:'What was really dangerous in those drinks?',
+      hint:'Both glasses had the same drink. Only one thing in them would change over time if you let it sit.',
+      solvedLine:'Correct. You have your first word — hold onto it.',
+      portraitHint:'Look for a portrait holding something cold in his hands.'
+    },
+    study: {
+      title:'The Study', digit:8,
+      background:{type:'image', src:'images/study-scene.jpg'},
+      evidence:{left:60, top:32, width:34, height:30},
+      flavor:[
+        {left:28, top:3, width:14, height:28, text:'The candle is still burning. Someone was just here.'},
+        {left:0, top:3, width:26, height:30, text:'The fire has gone cold. Nothing hidden in the ashes.'}
+      ],
+      tagsUseImageText:true,
+      tags:[
+        {word:'ARTHUR', correct:true, x:79.5, y:53.5, w:23, h:7},
+        {word:'CLARA', correct:false, x:79.5, y:60, w:23, h:6.5},
+        {word:'JULIAN', correct:false, x:79, y:66.5, w:22, h:7}
+      ],
+      scenario:'A glass display case lies shattered. A rare manuscript is gone. Three guests were in this room when the blackout hit. Arthur was reading a hardcover by the fire. Clara was browsing the shelves by the window. Julian was checking his watch near the desk. Beside the case lies a dropped bookmark, covered in raised dots.',
+      question:'Who could still see perfectly fine in the dark?',
+      hint:'Look again at that dropped bookmark. Raised dots on paper usually mean someone reads with their fingers, not their eyes.',
+      solvedLine:'Correct. You have your second word — hold onto it.',
+      portraitHint:'Look for a portrait who can’t actually see the room they’re standing in.'
+    },
+    bedroom: {
+      title:'The Bedroom', digit:2,
+      background:{type:'image', src:'images/bedroom-scene.jpg'},
+      evidence:{left:42, top:50, width:52, height:45},
+      flavor:[{left:5, top:24, width:58, height:38, text:'The reels are wound all the way back to the start. Odd, for something that just played through to the end.'}],
+      tagsUseImageText:true,
+      tags:[
+        {word:'THE TAPE', correct:true, x:23, y:30, w:13, h:7},
+        {word:'THE VOICE', correct:false, x:63, y:29, w:13, h:7},
+        {word:'THE GUNSHOT', correct:false, x:72, y:38, w:18, h:7},
+        {word:'THE PEN', correct:false, x:37, y:76, w:11, h:10}
+      ],
+      scenario:'A tape recorder sits on the table beside a pen and a notebook. The notebook recalls what happened: a voice spoke, then a gunshot, then a thud — all captured the moment the detective pressed Play. But before that, the reel was already sitting at the very beginning.',
+      question:'What’s off about this scene?',
+      hint:'If a recording plays start to finish, the reel ends up at the end, not the beginning. Someone would have had to put it back.',
+      solvedLine:'Correct. You have your third word — hold onto it.',
+      portraitHint:'Look for a portrait who works with reels and recordings for a living.'
+    }
+  };
+
+  // ---------- state ----------
+  var state = {
+    name:null, startTime:0, timerInterval:null, elapsed:0,
+    solved:{kitchen:false, study:false, bedroom:false},
+    roomPhase:{kitchen:'init', study:'init', bedroom:'init'},
+    dialValues:[0,0,0],
+    penalties:0,
+    emojis:[]
+  };
+  var STORAGE_KEY = 'collectors_foyer_submission_v5';
+  var storyActiveRoom = null, storyStage = 'scenario';
+
+  function showScreen(id){
+    document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
+    $(id).classList.add('active');
+  }
+  function toast(msg){
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove('show'); }, 2400);
+  }
+
+  // ---------- resume previous submission ----------
+  try{
+    var saved = localStorage.getItem(STORAGE_KEY);
+    if (saved){
+      var data = JSON.parse(saved);
+      renderDossier(data);
+      showScreen('screen-summary');
+      $('restart-btn').addEventListener('click', function(){
+        try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}
+        window.location.reload();
+      });
+      $('copy-btn').addEventListener('click', doCopy);
+    } else {
+      init();
+    }
+  }catch(e){ init(); }
+
+  function init(){
+    buildCodenameGrid();
+    renderExteriorArt();
+    renderDoorlockArt();
+    bindExterior();
+    bindRoomNav();
+    bindDoorlock();
+    bindStory();
+    bindIntake();
+  }
+
+  // ---------- codename ----------
+  function buildCodenameGrid(){
+    var grid = $('codename-grid');
+    CODENAMES.forEach(function(c){
+      var b = document.createElement('button');
+      b.type='button'; b.className='codename-tile';
+      b.innerHTML = '<span class="ic">'+c.ic+'</span><span>'+c.label+'</span>';
+      b.addEventListener('click', function(){
+        grid.querySelectorAll('.codename-tile').forEach(function(x){ x.classList.remove('selected'); });
+        b.classList.add('selected');
+        state.name = c.label;
+        $('codename-next-btn').disabled = false;
+      });
+      grid.appendChild(b);
+    });
+    $('codename-next-btn').addEventListener('click', function(){
+      if (!state.name) return;
+      showScreen('screen-exterior');
+    });
+  }
+
+  // ---------- exterior art (realistic night mansion) ----------
+  function renderExteriorArt(){
+    var svg = document.querySelector('#house-scene svg');
+    svg.innerHTML =
+      '<defs>'+
+        '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05060d"/><stop offset="1" stop-color="#121a2e"/></linearGradient>'+
+        '<linearGradient id="wallx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a433a"/><stop offset="1" stop-color="#201c17"/></linearGradient>'+
+        '<linearGradient id="roofx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#363a40"/><stop offset="1" stop-color="#15171b"/></linearGradient>'+
+        '<radialGradient id="moonGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#dfe8ff" stop-opacity=".5"/><stop offset="1" stop-color="#dfe8ff" stop-opacity="0"/></radialGradient>'+
+        '<radialGradient id="winGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffb347" stop-opacity=".8"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>'+
+      '</defs>'+
+      '<rect width="300" height="240" fill="url(#sky)"/>'+
+      '<circle cx="246" cy="34" r="30" fill="url(#moonGlow)"/>'+
+      '<circle cx="246" cy="34" r="13" fill="#e8edf7" opacity=".92"/>'+
+      '<circle cx="40" cy="26" r="1.3" fill="#fff" opacity=".7"/><circle cx="70" cy="50" r="1" fill="#fff" opacity=".5"/>'+
+      '<circle cx="110" cy="18" r="1.2" fill="#fff" opacity=".6"/><circle cx="200" cy="60" r="1" fill="#fff" opacity=".5"/>'+
+      '<ellipse cx="150" cy="231" rx="150" ry="10" fill="#040509"/>'+
+      '<path d="M18 230 L14 170 M14 170 L4 150 M14 170 L24 155 M14 170 L8 190" stroke="#0c0d10" stroke-width="2.5" fill="none" stroke-linecap="round"/>'+
+      '<path d="M282 230 L286 165 M286 165 L276 142 M286 165 L297 150 M286 165 L293 188" stroke="#0c0d10" stroke-width="2.5" fill="none" stroke-linecap="round"/>'+
+      '<polygon points="150,28 258,95 42,95" fill="url(#roofx)" stroke="#0c0d10" stroke-width="2"/>'+
+      '<polyline points="150,28 258,95" fill="none" stroke="#565b63" stroke-width="1.5" opacity=".6"/>'+
+      '<rect x="186" y="50" width="15" height="32" fill="#2a251f" stroke="#0c0d10" stroke-width="1.5"/>'+
+      '<path d="M193 48 Q198 38 192 30 Q200 32 196 20" stroke="#cfd3da" stroke-width="2" fill="none" opacity=".25" stroke-linecap="round"/>'+
+      '<rect x="58" y="95" width="184" height="110" fill="url(#wallx)" stroke="#121009" stroke-width="2"/>'+
+      '<rect x="58" y="199" width="184" height="6" fill="#0c0d10" opacity=".7"/>'+
+      '<circle cx="213" cy="123" r="34" fill="url(#winGlow)"/>'+
+      '<circle cx="86" cy="124" r="10" fill="#0c111c" stroke="#15171b" stroke-width="2"/>'+
+      '<circle cx="86" cy="124" r="10" fill="#1a2234" opacity=".5"/>'+
+      '<circle cx="213" cy="124" r="10" fill="#4a2f10" stroke="#15171b" stroke-width="2"/>'+
+      '<circle cx="213" cy="124" r="10" fill="#ffb347" opacity=".85"/>'+
+      '<rect x="78" y="160" width="24" height="18" rx="2" fill="#0c111c" stroke="#15171b" stroke-width="1.5"/>'+
+      '<rect x="198" y="160" width="24" height="18" rx="2" fill="#0c111c" stroke="#15171b" stroke-width="1.5"/>'+
+      '<rect x="136" y="150" width="28" height="55" rx="2" fill="#3a2a1a" stroke="#120d08" stroke-width="2"/>'+
+      '<circle cx="158" cy="178" r="2" fill="#c9a24b"/>'+
+      '<circle cx="150" cy="152" r="8" fill="none" stroke="#2f5a3f" stroke-width="4" opacity=".85"/>'+
+      '<circle cx="150" cy="158" r="2" fill="#d14b4b"/>'+
+      '<ellipse cx="150" cy="233" rx="130" ry="6" fill="#fff" opacity=".04"/>';
+  }
+
+  // ---------- doorlock art ----------
+  function renderDoorlockArt(){
+    var stage = $('doorlock-stage');
+    stage.innerHTML =
+      '<svg viewBox="0 0 220 280">'+sharedDefs('door')+
+        '<rect width="220" height="280" fill="#121419"/>'+
+        '<rect x="18" y="8" width="184" height="264" rx="6" fill="#2d2318" stroke="url(#brass-door)" stroke-width="3"/>'+
+        '<rect x="30" y="22" width="68" height="110" rx="3" fill="#201810" stroke="#8a6a3a" stroke-width="1.5"/>'+
+        '<rect x="122" y="22" width="68" height="110" rx="3" fill="#201810" stroke="#8a6a3a" stroke-width="1.5"/>'+
+        '<rect x="30" y="146" width="160" height="108" rx="3" fill="#201810" stroke="#8a6a3a" stroke-width="1.5"/>'+
+        '<rect x="16" y="246" width="188" height="20" fill="url(#brass-door)" opacity=".9"/>'+
+        '<circle cx="178" cy="150" r="26" fill="url(#tealGlow-door)"/>'+
+        '<circle cx="178" cy="150" r="9" fill="url(#brass-door)" stroke="#1a1410" stroke-width="2"/>'+
+        '<circle cx="178" cy="150" r="3" fill="#2dd4bf"/>'+
+        '<rect x="60" y="180" width="100" height="56" rx="6" fill="#0d0f13" stroke="url(#brass-door)" stroke-width="2.5"/>'+
+      '</svg>';
+  }
+
+  // ---------- exterior enter ----------
+  function bindExterior(){
+    $('enter-btn').addEventListener('click', function(){
+      var scene = $('house-scene');
+      var flash = document.createElement('div');
+      flash.className = 'door-flash';
+      document.body.appendChild(flash);
+      var delay = reduceMotion ? 150 : 900;
+      scene.classList.add('entering');
+      requestAnimationFrame(function(){ flash.classList.add('show'); });
+      setTimeout(function(){
+        showScreen('screen-foyer');
+        state.startTime = Date.now();
+        state.timerInterval = setInterval(updateTimer, 500);
+        renderFoyerStage();
+        setTimeout(function(){ flash.classList.remove('show'); setTimeout(function(){ flash.remove(); }, 350); }, 120);
+      }, delay);
+    });
+  }
+
+  function updateTimer(){
+    state.elapsed = Math.floor((Date.now()-state.startTime)/1000);
+    var m = String(Math.floor(state.elapsed/60)).padStart(2,'0');
+    var s = String(state.elapsed%60).padStart(2,'0');
+    var txt = m+':'+s;
+    if ($('timer')) $('timer').textContent = txt;
+    if ($('timer-room')) $('timer-room').textContent = txt;
+  }
+
+  // ---------- shared hotspot helpers ----------
+  function addHotspot(container, leftPct, topPct, wPct, hPct, onClick, solvedClass){
+    var b = document.createElement('button');
+    b.className = 'hotspot' + (solvedClass ? ' solved-mark' : '');
+    b.style.left = leftPct+'%'; b.style.top = topPct+'%'; b.style.width = wPct+'%'; b.style.height = hPct+'%';
+    var glow = document.createElement('span'); glow.className='glow'; b.appendChild(glow);
+    b.addEventListener('click', onClick);
+    container.appendChild(b);
+    return b;
+  }
+  function addPlaqueHotspot(container, xPct, yPct, text, onClick){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'plaque-hotspot tag-hotspot';
+    b.style.left = xPct+'%'; b.style.top = yPct+'%';
+    b.style.setProperty('--rot', (Math.random()*6-3).toFixed(1)+'deg');
+    b.innerHTML = '<span class="plaque-pin"></span><span class="plaque-text">'+text+'</span>';
+    b.addEventListener('click', onClick);
+    container.appendChild(b);
+    return b;
+  }
+  function addDotHotspot(container, xPct, yPct, onClick){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'dot-hotspot tag-hotspot';
+    b.style.left = xPct+'%'; b.style.top = yPct+'%';
+    b.addEventListener('click', onClick);
+    container.appendChild(b);
+    return b;
+  }
+  function addImageTextHotspot(container, xPct, yPct, wPct, hPct, onClick){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'hotspot tag-hotspot';
+    b.style.left = xPct+'%'; b.style.top = yPct+'%'; b.style.width = wPct+'%'; b.style.height = hPct+'%';
+    b.style.transform = 'translate(-50%,-50%)';
+    b.addEventListener('click', onClick);
+    container.appendChild(b);
+    return b;
+  }
+
+  // ---------- foyer / entry hall ----------
+  function renderFoyerStage(){
+    var stage = $('foyer-stage');
+    stage.innerHTML =
+      '<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">'+sharedDefs('hall')+
+        '<linearGradient id="wallHall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#231f1a"/><stop offset="1" stop-color="#15120e"/></linearGradient>'+
+        '<linearGradient id="floorHall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2c1c"/><stop offset="1" stop-color="#19130b"/></linearGradient>'+
+        '<rect x="0" y="0" width="400" height="258" fill="url(#wallHall)"/>'+
+        '<rect x="0" y="258" width="400" height="42" fill="url(#floorHall)"/>'+
+        '<path d="M0 258 L160 258 L0 300 Z" fill="#000" opacity=".2"/><path d="M400 258 L240 258 L400 300 Z" fill="#000" opacity=".2"/>'+
+        '<rect x="148" y="18" width="104" height="68" rx="4" fill="url(#brass-hall)" stroke="#120d08" stroke-width="2"/>'+
+        '<rect x="155" y="25" width="90" height="54" fill="#0b0d10"/>'+
+        dotGridOval(157,27,86,50,9)+
+        '<rect x="172" y="2" width="56" height="6" rx="2" fill="url(#brass-hall)"/>'+
+        '<ellipse cx="200" cy="52" rx="60" ry="46" fill="url(#amberGlow-hall)" opacity=".5"/>'+
+        '<rect x="140" y="95" width="120" height="140" rx="6" fill="#2a2015" stroke="url(#brass-hall)" stroke-width="3"/>'+
+        '<rect x="150" y="104" width="100" height="56" rx="3" fill="#180f08" stroke="#8a6a3a" stroke-width="1.5"/>'+
+        '<rect x="150" y="166" width="100" height="56" rx="3" fill="#180f08" stroke="#8a6a3a" stroke-width="1.5"/>'+
+        '<rect x="138" y="222" width="124" height="13" fill="url(#brass-hall)" opacity=".9"/>'+
+        '<circle cx="238" cy="166" r="20" fill="url(#tealGlow-hall)"/>'+
+        '<circle cx="238" cy="166" r="7" fill="url(#brass-hall)" stroke="#120d08" stroke-width="1.5"/>'+
+        '<circle cx="238" cy="166" r="2.3" fill="#2dd4bf"/>'+
+        '<rect x="118" y="130" width="30" height="55" fill="url(#tape-hall)" opacity=".85" transform="rotate(18 133 157)"/>'+
+        '<rect x="252" y="130" width="30" height="55" fill="url(#tape-hall)" opacity=".85" transform="rotate(-18 267 157)"/>'+
+        roomDoor(15,235,110,58,'I','#ffb347')+
+        roomDoor(145,235,110,58,'II','#8fe3c0')+
+        roomDoor(275,235,110,58,'III','#8fb6ff')+
+        overlays('hall')+
+      '</svg>';
+
+    addHotspot(stage, 37.5,6.7,25,21.7, function(){ openPortraitsScreen(); });
+    addHotspot(stage, 35,31.7,30,46.7, function(){ showScreen('screen-doorlock'); resetDials(); });
+    addHotspot(stage, 3.75,78.3,27.5,19.3, function(){ openRoom('kitchen'); }, state.solved.kitchen);
+    addHotspot(stage, 36.25,78.3,27.5,19.3, function(){ openRoom('study'); }, state.solved.study);
+    addHotspot(stage, 68.75,78.3,27.5,19.3, function(){ openRoom('bedroom'); }, state.solved.bedroom);
+    updateCandles();
+  }
+
+  function roomDoor(x,y,w,h,numeral,glowColor){
+    var gapW = w*0.16;
+    return '<g>'+
+      '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="#241b12" stroke="#120d08" stroke-width="2"/>'+
+      '<rect x="'+(x+8)+'" y="'+(y+8)+'" width="'+(w-16-gapW)+'" height="'+(h-16)+'" rx="2" fill="#160f09" stroke="#5a4428" stroke-width="1.2"/>'+
+      '<rect x="'+(x+w-gapW-4)+'" y="'+(y+6)+'" width="'+gapW+'" height="'+(h-12)+'" fill="'+glowColor+'" opacity=".55"/>'+
+      '<rect x="'+(x+w/2-18)+'" y="'+(y-20)+'" width="36" height="18" rx="2" fill="url(#brass-hall)"/>'+
+      '<text x="'+(x+w/2)+'" y="'+(y-7)+'" text-anchor="middle" fill="#2a1f10" font-family="Fraunces,serif" font-weight="700" font-size="12">'+numeral+'</text>'+
+      groundShadow(x+w/2, y+h+4, w*0.4, 5)+
+    '</g>';
+  }
+
+  function updateCandles(){
+    var els = document.querySelectorAll('#candles .candle');
+    KEY_ORDER.forEach(function(k, idx){
+      if (state.solved[k]) els[idx].classList.add('lit'); else els[idx].classList.remove('lit');
+    });
+  }
+
+  // ---------- room scenes ----------
+  function openRoom(key){
+    var r = ROOMS[key];
+    $('room-title').textContent = r.title;
+    var stage = $('room-stage');
+
+    if (r.background.type === 'image'){
+      stage.innerHTML = '<img src="'+r.background.src+'" alt="">'+'<div class="scene-shade"></div>';
+    } else {
+      stage.innerHTML = r.background.fn();
+    }
+
+    addHotspot(stage, r.evidence.left, r.evidence.top, r.evidence.width, r.evidence.height,
+      function(){ openStoryBox(key); }, state.roomPhase[key]==='solved');
+
+    (r.flavor||[]).forEach(function(f){
+      addHotspot(stage, f.left, f.top, f.width, f.height, function(){ toast(f.text); });
+    });
+
+    r.tags.forEach(function(t){
+      var handler = function(){
+        if (state.roomPhase[key] === 'init'){
+          toast('Read what’s happening in this room first.');
+          return;
+        }
+        if (state.roomPhase[key] === 'solved'){
+          return;
+        }
+        if (t.correct){
+          solveRoom(key);
+          openStoryBox(key);
+        } else {
+          toast('Not quite.');
+          btn.classList.add('wrong-flash');
+          setTimeout(function(){ btn.classList.remove('wrong-flash'); }, 300);
+        }
+      };
+      var btn;
+      if (r.tagsUseImageText){
+        btn = addImageTextHotspot(stage, t.x, t.y, t.w, t.h, handler);
+      } else if (t.dot){
+        btn = addDotHotspot(stage, t.x, t.y, handler);
+      } else {
+        btn = addPlaqueHotspot(stage, t.x, t.y, t.word, handler);
+      }
+    });
+
+    showScreen('screen-room');
+
+    if (state.roomPhase[key] === 'solved'){
+      var kw = r.tags.filter(function(t){ return t.correct; })[0].word;
+      toast('Already cracked. Keyword: '+kw+'.');
+    } else {
+      openStoryBox(key);
+    }
+  }
+
+  function openPortraitsScreen(){
+    $('portrait-hint-btn').hidden = false;
+    $('portrait-hint-list').hidden = true;
+    $('portrait-hint-list').innerHTML = '';
+    showScreen('screen-portraits');
+  }
+
+  function bindRoomNav(){
+    $('room-back-btn').addEventListener('click', function(){ closeStoryBox(); showScreen('screen-foyer'); renderFoyerStage(); });
+    $('door-back-btn').addEventListener('click', function(){ showScreen('screen-foyer'); renderFoyerStage(); });
+    $('portrait-back-btn').addEventListener('click', function(){ showScreen('screen-foyer'); renderFoyerStage(); });
+    $('portrait-hint-btn').addEventListener('click', function(){
+      var list = $('portrait-hint-list');
+      list.innerHTML = '';
+      var any = false;
+      KEY_ORDER.forEach(function(k){
+        if (!state.solved[k]) return;
+        any = true;
+        var row = document.createElement('div');
+        row.className = 'hint-row';
+        row.innerHTML = '<b>'+ROOMS[k].title+':</b> '+ROOMS[k].portraitHint;
+        list.appendChild(row);
+      });
+      if (!any){
+        var row = document.createElement('div');
+        row.className = 'hint-row';
+        row.textContent = 'Solve a room first — each one unlocks its own hint here.';
+        list.appendChild(row);
+      }
+      list.hidden = false;
+      $('portrait-hint-btn').hidden = true;
+    });
+  }
+
+  // ---------- story box ----------
+  function bindStory(){
+    $('story-next').addEventListener('click', function(){
+      if (storyStage === 'scenario'){
+        if (state.roomPhase[storyActiveRoom] === 'init') state.roomPhase[storyActiveRoom] = 'question';
+        renderStoryStage('question');
+      }
+    });
+    $('story-back').addEventListener('click', function(){ renderStoryStage('scenario'); });
+    $('story-hint-btn').addEventListener('click', function(){
+      var r = ROOMS[storyActiveRoom];
+      $('story-hint').textContent = '💡 ' + r.hint;
+      $('story-hint').hidden = false;
+      $('story-hint-btn').hidden = true;
+    });
+    $('story-look').addEventListener('click', function(){
+      closeStoryBox();
+    });
+    $('story-return').addEventListener('click', function(){
+      closeStoryBox();
+      showScreen('screen-foyer');
+      renderFoyerStage();
+    });
+  }
+
+  function openStoryBox(key){
+    storyActiveRoom = key;
+    var phase = state.roomPhase[key];
+    renderStoryStage(phase === 'solved' ? 'solved' : (phase === 'question' ? 'question' : 'scenario'));
+    $('story-box').hidden = false;
+    requestAnimationFrame(function(){ $('story-box').classList.add('open'); });
+  }
+  function closeStoryBox(){
+    $('story-box').classList.remove('open');
+    setTimeout(function(){ $('story-box').hidden = true; }, 250);
+  }
+  function renderStoryStage(stageName){
+    storyStage = stageName;
+    var r = ROOMS[storyActiveRoom];
+    $('story-back').hidden = true; $('story-next').hidden = true; $('story-look').hidden = true; $('story-return').hidden = true;
+    $('story-hint-btn').hidden = true; $('story-hint').hidden = true; $('story-hint').textContent = '';
+    if (stageName === 'scenario'){
+      $('story-text').textContent = r.scenario;
+      $('story-next').hidden = false;
+    } else if (stageName === 'question'){
+      $('story-text').textContent = r.question;
+      $('story-back').hidden = false;
+      $('story-look').hidden = false;
+      if (r.hint) $('story-hint-btn').hidden = false;
+    } else if (stageName === 'solved'){
+      $('story-text').textContent = r.solvedLine;
+      $('story-return').hidden = false;
+    }
+  }
+
+  function solveRoom(key){
+    if (state.roomPhase[key] === 'solved') return;
+    state.roomPhase[key] = 'solved';
+    state.solved[key] = true;
+    toast(ROOMS[key].title + ' cracked.');
+  }
+
+  // ---------- door / keypad ----------
+  function resetDials(){
+    for (var i=0;i<3;i++){ $('dv-'+i).textContent = state.dialValues[i]; }
+  }
+  function bindDoorlock(){
+    document.querySelectorAll('.dial button').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var idx = parseInt(btn.dataset.dial,10);
+        var delta = btn.classList.contains('up') ? 1 : -1;
+        state.dialValues[idx] = (state.dialValues[idx] + delta + 10) % 10;
+        $('dv-'+idx).textContent = state.dialValues[idx];
+      });
+    });
+    $('unlock-btn').addEventListener('click', function(){
+      var allSolved = state.solved.kitchen && state.solved.study && state.solved.bedroom;
+      if (!allSolved){
+        toast('You haven’t found all three keywords yet.');
+        return;
+      }
+      var correct = true;
+      KEY_ORDER.forEach(function(k, idx){ if (state.dialValues[idx] !== ROOMS[k].digit) correct = false; });
+      if (correct){
+        clearInterval(state.timerInterval);
+        openDoor();
+      } else {
+        state.penalties += 5;
+        toast('The door won’t budge. Check the portraits again.');
+      }
+    });
+  }
+
+  function openDoor(){
+    fireConfetti();
+    setTimeout(function(){
+      document.querySelectorAll('#app .screen').forEach(function(s){ s.classList.remove('active'); });
+      showScreen('screen-intake');
+      buildEmojiGrid();
+    }, 500);
+  }
+
+  function fireConfetti(){
+    if (reduceMotion) return;
+    var holder = $('confetti');
+    var colors = ['#c9a24b','#2dd4bf','#ffb347','#d14b4b','#e8c77a'];
+    for (var i=0;i<42;i++){
+      var p = document.createElement('div');
+      p.className = 'confetti-piece';
+      p.style.left = (Math.random()*100)+'%';
+      p.style.background = colors[i%colors.length];
+      p.style.transform = 'rotate('+(Math.random()*360)+'deg)';
+      var duration = 1.6 + Math.random()*1.2;
+      p.style.transition = 'transform '+duration+'s ease-in, top '+duration+'s ease-in, opacity '+duration+'s ease-in';
+      holder.appendChild(p);
+      p.style.top = '-10px';
+      requestAnimationFrame(function(el, dur){
+        return function(){
+          el.style.top = (90+Math.random()*10)+'vh';
+          el.style.transform += ' translateY(0) rotate('+(Math.random()*720)+'deg)';
+          el.style.opacity = '0';
+        };
+      }(p, duration));
+      setTimeout(function(el){ el.remove(); }.bind(null,p), duration*1000+100);
+    }
+  }
+
+  // ---------- intake ----------
+  function bindIntake(){
+    var EMOJIS = ['🎅','🤶','🎄','🎁','🦌','⛄','❄️','🔔','🕯️','🧦','🍪','🥛','⭐','✨','🍬','☕','🎮','📚','🎧','🐶','🐱','📸','🎸','🥳'];
+    function buildGrid(){
+      var grid = $('emoji-grid');
+      if (grid.children.length) return;
+      EMOJIS.forEach(function(e){
+        var b = document.createElement('button');
+        b.type='button'; b.className='emoji-btn'; b.textContent=e;
+        b.addEventListener('click', function(){
+          var idx = state.emojis.indexOf(e);
+          if (idx>-1){ state.emojis.splice(idx,1); b.classList.remove('selected'); }
+          else { if (state.emojis.length>=3) return; state.emojis.push(e); b.classList.add('selected'); }
+          $('emoji-selected').textContent = state.emojis.length ? state.emojis.join(' ') : ' ';
+          checkFormValid();
+        });
+        grid.appendChild(b);
+      });
+    }
+    window._buildEmojiGrid = buildGrid;
+
+    ['real-name','truth-1','truth-2'].forEach(function(id){ $(id).addEventListener('input', checkFormValid); });
+    ['wish-1','wish-2'].forEach(function(id){ $(id).addEventListener('change', checkFormValid); });
+    function checkFormValid(){
+      var ok = $('real-name').value.trim() && $('truth-1').value.trim() && $('truth-2').value.trim() &&
+               $('wish-1').value.trim() && $('wish-2').value.trim() && state.emojis.length===3;
+      $('submit-btn').disabled = !ok;
+    }
+
+    $('submit-btn').addEventListener('click', function(){
+      var bonus = Math.max(0, 240 - state.elapsed);
+      var score = Math.max(50, 100 + Math.round(bonus/2) - state.penalties);
+      var d = {
+        name: state.name, realName: $('real-name').value.trim(), score: score, time: state.elapsed,
+        truths: [$('truth-1').value.trim(), $('truth-2').value.trim()],
+        wishlist: [$('wish-1').value.trim(), $('wish-2').value.trim()],
+        emojis: state.emojis.slice()
+      };
+      try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }catch(e){}
+      renderDossier(d);
+      showScreen('screen-summary');
+    });
+
+    $('restart-btn').addEventListener('click', function(){
+      try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}
+      window.location.reload();
+    });
+    $('copy-btn').addEventListener('click', doCopy);
+  }
+  function buildEmojiGrid(){ if (window._buildEmojiGrid) window._buildEmojiGrid(); }
+
+  function doCopy(){
+    var raw; try{ raw = localStorage.getItem(STORAGE_KEY); }catch(e){ raw = null; }
+    var d = raw ? JSON.parse(raw) : null;
+    if (!d) return;
+    var text = buildCopyText(d);
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); toast('Copied! Paste it to your organizer.'); }
+      catch(e){ toast('Could not copy — select the text manually.'); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast('Copied! Paste it to your organizer.'); }).catch(fallback);
+    } else { fallback(); }
+  }
+  function buildCopyText(d){
+    var m = String(Math.floor((d.time||0)/60)).padStart(2,'0');
+    var s = String((d.time||0)%60).padStart(2,'0');
+    return 'THE COLLECTOR’S FOYER\n'+
+      'Codename: '+d.name+'\n'+
+      'Real name (organizer only — reveal after final guess): '+d.realName+'\n'+
+      'Score: '+d.score+' (time '+m+':'+s+')\n'+
+      'Truth 1: '+d.truths[0]+'\n'+
+      'Truth 2: '+d.truths[1]+'\n'+
+      'Wishlist: '+d.wishlist[0]+', '+d.wishlist[1]+'\n'+
+      'Emojis: '+d.emojis.join(' ');
+  }
+  function renderDossier(d){
+    $('dossier-name').textContent = d.name;
+    $('dossier-score').textContent = 'Score: '+d.score+' pts';
+    $('d-truth-1').textContent = d.truths[0];
+    $('d-truth-2').textContent = d.truths[1];
+    $('d-wish').textContent = d.wishlist.join(', ');
+    $('d-emoji').textContent = d.emojis.join(' ');
+  }
+
+})();
+</script>
